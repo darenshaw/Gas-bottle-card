@@ -1,4 +1,4 @@
-const VERSION = "1.0.1";
+const VERSION = "1.0.2";
 
 const RELATED = {
   remaining: ["sensor", "_gas_remaining"],
@@ -56,7 +56,7 @@ const LABELS = {
   show_battery: "Show sensor battery",
   show_markers: "Show amber/red marks on the bottle",
   empty_format: "Estimated empty as",
-  remaining_entity: "Amount left sensor (kg, L…)",
+  remaining_entity: "Amount left sensor (kg, L...)",
   battery_entity: "Battery sensor",
   empty_entity: "Estimated empty sensor",
   low_entity: "Low gas sensor",
@@ -360,7 +360,7 @@ class GasBottleCard extends HTMLElement {
         </svg>
         <div class="info">
           <div class="name">${this._name()}</div>
-          <div class="pct">${level === null ? "–" : `${Math.round(pct)}%`}</div>
+          <div class="pct">${level === null ? "\u2013" : `${Math.round(pct)}%`}</div>
           ${status ? `<div class="status">${status}</div>` : ""}
           ${lines}
         </div>

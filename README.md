@@ -4,6 +4,8 @@ A simple Home Assistant dashboard card that draws a gas bottle for any sensor th
 
 The bottle fills and changes colour with the level. It can also show the amount left (kg, litres or any unit), the estimated empty date and the sensor battery. Tap it to open the level history.
 
+![Gas Bottle Card showing normal, amber, low gas, sensor error, calibration and no-reading states](images/alerts.png)
+
 With a [Senso4s](https://github.com/ksanislo/senso4s_ble) gas scale, the card finds those extra sensors by itself.
 
 ## Install
@@ -36,6 +38,18 @@ entity: sensor.senso4s_gas_sensor_99b6_gas_level
 | `tap_entity` | gas level | Entity whose history opens when tapped |
 
 Everything can also be set in the visual card editor.
+
+![What to show options: each line and the side marks can be turned off](images/options.png)
+
+## Alerts
+
+| State | Bottle | Border | Text |
+|---|---|---|---|
+| Above `warning` | green | normal | |
+| Below `warning` | amber | amber | |
+| Below `critical` or low gas sensor on | red | red | Low gas |
+| Error or needs calibration sensor on | level colour | red | Check sensor |
+| Sensor unavailable | empty | normal | No reading |
 
 For a Senso4s gas level sensor, the card finds the other sensors (kg left, battery, estimated empty, low gas, error) from its name. For any other sensor, or if you've renamed them, pick them in the editor or set `remaining_entity`, `battery_entity`, `empty_entity`, `low_entity`, `error_entity` or `calibration_entity` yourself. The amount left uses that sensor's own unit.
 
