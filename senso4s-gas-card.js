@@ -1,4 +1,4 @@
-const VERSION = "0.2.1";
+const VERSION = "0.3.0";
 
 const RELATED = {
   remaining: ["sensor", "_gas_remaining"],
@@ -290,7 +290,8 @@ class Senso4sGasCard extends HTMLElement {
       border = `border: ${width}px solid ${c.border_color || "var(--ha-card-border-color, var(--divider-color, #e0e0e0))"};`;
     }
 
-    const top = 34, height = 100, left = 6.5, width = 63;
+    const top = 26, height = 114, left = 6.5, width = 63;
+    const body = "M6.5 50 C6.5 30 14 26 38 26 C62 26 69.5 30 69.5 50 V116 C69.5 136 62 140 38 140 C14 140 6.5 136 6.5 116 Z";
     const fill = (height * pct) / 100;
     const markY = (p) => top + height - (height * p) / 100;
     const markers = c.show_markers
@@ -323,16 +324,25 @@ class Senso4sGasCard extends HTMLElement {
         .v { font-weight: 600; }
       </style>
       <ha-card ${tappable ? 'role="button" tabindex="0"' : ""} aria-label="${this._name()} ${level === null ? "no reading" : `${Math.round(pct)} percent`}">
-        <svg viewBox="0 0 76 146" aria-hidden="true">
-          <defs><clipPath id="body"><rect x="${left}" y="${top}" width="${width}" height="${height}" rx="15"/></clipPath></defs>
-          <rect x="28" y="4" width="20" height="10" rx="3" fill="none" stroke="var(--secondary-text-color, #727272)" stroke-width="3"/>
-          <path d="M15 34 Q15 16 38 16 Q61 16 61 34" fill="none" stroke="var(--secondary-text-color, #727272)" stroke-width="3"/>
+        <svg viewBox="0 0 76 150" aria-hidden="true">
+          <defs><clipPath id="body"><path d="${body}"/></clipPath></defs>
+          <g fill="none" stroke="var(--primary-text-color, #212121)" stroke-width="3" stroke-linejoin="round">
+            <rect x="20" y="3" width="36" height="26" rx="3"/>
+            <path d="M27 3 V29 M49 3 V29"/>
+            <path d="M31 10 H45 M38 10 V27"/>
+            <rect x="35" y="14" width="6" height="13" rx="1"/>
+            <path d="M41 19 H45 M44.5 16 V23"/>
+          </g>
+          <path d="${body}" fill="var(--card-background-color, #fff)"/>
           <g clip-path="url(#body)">
             <rect x="${left}" y="${top + height - fill}" width="${width}" height="${fill}" fill="${colour}"/>
             ${markers}
           </g>
-          <rect x="${left}" y="${top}" width="${width}" height="${height}" rx="15" fill="none" stroke="var(--primary-text-color, #212121)" stroke-width="3"/>
-          <rect x="12.5" y="136" width="51" height="6" rx="2" fill="var(--secondary-text-color, #727272)"/>
+          <g fill="none" stroke="var(--primary-text-color, #212121)" stroke-width="3" stroke-linejoin="round">
+            <path d="${body}"/>
+            <path d="M6.5 50 H69.5 M6.5 116 H69.5"/>
+            <path d="M20 138.5 V146 H56 V138.5"/>
+          </g>
         </svg>
         <div class="info">
           <div class="name">${this._name()}</div>
