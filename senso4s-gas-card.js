@@ -1,12 +1,69 @@
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 
-const SUFFIXES = {
+const RELATED = {
   remaining: ["sensor", "_gas_remaining"],
   battery: ["sensor", "_battery"],
   empty: ["sensor", "_estimated_empty"],
   low: ["binary_sensor", "_low_gas"],
   error: ["binary_sensor", "_error"],
   calibration: ["binary_sensor", "_needs_calibration"],
+};
+
+const DEFAULTS = {
+  warning: 30,
+  critical: 10,
+  show_remaining: true,
+  show_empty: true,
+  show_battery: true,
+  show_markers: true,
+  empty_format: "days",
+  name_font_size: 16,
+  level_font_size: 35,
+  remaining_font_size: 15,
+  empty_font_size: 15,
+  battery_font_size: 13,
+  status_font_size: 15,
+  border_width: 0,
+  alert_border: true,
+  alert_border_width: 3,
+  tap_action: "more-info",
+};
+
+const px = (name) => ({
+  name,
+  selector: { number: { min: 8, max: 72, step: 1, mode: "box", unit_of_measurement: "px" } },
+});
+
+const entityField = (name, domain) => ({ name, selector: { entity: { domain } } });
+
+const LABELS = {
+  entity: "Gas level sensor",
+  name: "Name (optional)",
+  warning: "Amber below",
+  critical: "Red below",
+  show_remaining: "Show kg left",
+  show_empty: "Show estimated empty",
+  show_battery: "Show sensor battery",
+  show_markers: "Show amber/red marks on the bottle",
+  empty_format: "Estimated empty as",
+  remaining_entity: "Kg left sensor",
+  battery_entity: "Battery sensor",
+  empty_entity: "Estimated empty sensor",
+  low_entity: "Low gas sensor",
+  error_entity: "Error sensor",
+  calibration_entity: "Needs calibration sensor",
+  border_width: "Border width (0 = theme)",
+  border_color: "Border colour (blank = theme)",
+  alert_border: "Colour the border on alerts",
+  alert_border_width: "Alert border width",
+  tap_action: "When tapped",
+  tap_entity: "Entity to open (blank = gas level)",
+  name_font_size: "Name",
+  level_font_size: "Percentage",
+  status_font_size: "Alert text",
+  remaining_font_size: "Kg left",
+  empty_font_size: "Estimated empty",
+  battery_font_size: "Sensor battery",
 };
 
 class Senso4sGasCard extends HTMLElement {
@@ -26,32 +83,128 @@ class Senso4sGasCard extends HTMLElement {
           type: "grid",
           name: "",
           schema: [
-            { name: "warning", selector: { number: { min: 0, max: 100, unit_of_measurement: "%" } } },
-            { name: "critical", selector: { number: { min: 0, max: 100, unit_of_measurement: "%" } } },
+            { name: "warning", selector: { number: { min: 0, max: 100, mode: "box", unit_of_measurement: "%" } } },
+            { name: "critical", selector: { number: { min: 0, max: 100, mode: "box", unit_of_measurement: "%" } } },
           ],
         },
-        { name: "show_details", selector: { boolean: {} } },
+        {
+          type: "expandable",
+          flatten: true,
+          name: "",
+          title: "What to show",
+          icon: "mdi:eye",
+          schema: [
+            { name: "show_remaining", selector: { boolean: {} } },
+            { name: "show_empty", selector: { boolean: {} } },
+            {
+              name: "empty_format",
+              selector: {
+                select: {
+                  mode: "dropdown",
+                  options: [
+                    { value: "days", label: "Days left (e.g. Empty in 12 days)" },
+                    { value: "date", label: "Date (e.g. Empty ~ 9 Jan)" },
+                  ],
+                },
+              },
+            },
+            { name: "show_battery", selector: { boolean: {} } },
+            { name: "show_markers", selector: { boolean: {} } },
+          ],
+        },
+        {
+          type: "expandable",
+          flatten: true,
+          name: "",
+          title: "Entities (found automatically, change if needed)",
+          icon: "mdi:link-variant",
+          schema: [
+            entityField("remaining_entity", "sensor"),
+            entityField("empty_entity", "sensor"),
+            entityField("battery_entity", "sensor"),
+            entityField("low_entity", "binary_sensor"),
+            entityField("error_entity", "binary_sensor"),
+            entityField("calibration_entity", "binary_sensor"),
+          ],
+        },
+        {
+          type: "expandable",
+          flatten: true,
+          name: "",
+          title: "Font sizes",
+          icon: "mdi:format-size",
+          schema: [
+            {
+              type: "grid",
+              name: "",
+              schema: [
+                px("name_font_size"),
+                px("level_font_size"),
+                px("status_font_size"),
+                px("remaining_font_size"),
+                px("empty_font_size"),
+                px("battery_font_size"),
+              ],
+            },
+          ],
+        },
+        {
+          type: "expandable",
+          flatten: true,
+          name: "",
+          title: "Border",
+          icon: "mdi:border-outside",
+          schema: [
+            {
+              type: "grid",
+              name: "",
+              schema: [
+                { name: "border_width", selector: { number: { min: 0, max: 12, mode: "box", unit_of_measurement: "px" } } },
+                { name: "border_color", selector: { text: {} } },
+              ],
+            },
+            { name: "alert_border", selector: { boolean: {} } },
+            { name: "alert_border_width", selector: { number: { min: 1, max: 12, mode: "box", unit_of_measurement: "px" } } },
+          ],
+        },
+        {
+          type: "expandable",
+          flatten: true,
+          name: "",
+          title: "Tap",
+          icon: "mdi:gesture-tap",
+          schema: [
+            {
+              name: "tap_action",
+              selector: {
+                select: {
+                  mode: "dropdown",
+                  options: [
+                    { value: "more-info", label: "Show history" },
+                    { value: "none", label: "Nothing" },
+                  ],
+                },
+              },
+            },
+            { name: "tap_entity", selector: { entity: {} } },
+          ],
+        },
       ],
-      computeLabel: (s) =>
-        ({
-          entity: "Gas level sensor",
-          name: "Name (optional)",
-          warning: "Amber below",
-          critical: "Red below",
-          show_details: "Show kg left, battery and estimated empty",
-        })[s.name],
+      computeLabel: (s) => LABELS[s.name],
     };
   }
 
   setConfig(config) {
     if (!config.entity) throw new Error("Pick a gas level sensor");
-    this._config = { warning: 30, critical: 10, show_details: true, ...config };
+    this._config = { ...DEFAULTS, ...config };
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this._last = undefined;
+    if (this._hass) this.hass = this._hass;
   }
 
   set hass(hass) {
     this._hass = hass;
+    if (!this._config) return;
     const key = this._watched().map((e) => hass.states[e]?.state).join("|");
     if (key === this._last) return;
     this._last = key;
@@ -70,12 +223,12 @@ class Senso4sGasCard extends HTMLElement {
     const override = this._config[`${kind}_entity`];
     if (override) return override;
     const base = this._config.entity.replace(/^sensor\./, "").replace(/_gas_level$/, "");
-    const [domain, suffix] = SUFFIXES[kind];
+    const [domain, suffix] = RELATED[kind];
     return `${domain}.${base}${suffix}`;
   }
 
   _watched() {
-    return [this._config.entity, ...Object.keys(SUFFIXES).map((k) => this._related(k))];
+    return [this._config.entity, ...Object.keys(RELATED).map((k) => this._related(k))];
   }
 
   _num(entityId) {
@@ -102,7 +255,13 @@ class Senso4sGasCard extends HTMLElement {
     if (!s || ["unknown", "unavailable", ""].includes(s.state)) return null;
     const d = new Date(s.state);
     if (isNaN(d)) return null;
-    return d.toLocaleDateString(this._hass.locale?.language, { day: "numeric", month: "short" });
+    if (this._config.empty_format === "date") {
+      const date = d.toLocaleDateString(this._hass.locale?.language, { day: "numeric", month: "short" });
+      return `Empty ~ <span class="v">${date}</span>`;
+    }
+    const days = Math.round((d - Date.now()) / 86400000);
+    if (days <= 0) return `Empty <span class="v">any time now</span>`;
+    return `Empty in <span class="v">${days} day${days === 1 ? "" : "s"}</span>`;
   }
 
   _render() {
@@ -114,59 +273,85 @@ class Senso4sGasCard extends HTMLElement {
     const empty = this._emptyText();
     const fault = this._on(this._related("error")) || this._on(this._related("calibration"));
     const low = this._on(this._related("low")) || (level !== null && level < c.critical);
+    const warn = level !== null && level < c.warning;
 
     const colour =
       level === null ? "var(--disabled-text-color, #9e9e9e)"
       : level < c.critical ? "var(--error-color, #db4437)"
       : level < c.warning ? "var(--warning-color, #ffa600)"
       : "var(--success-color, #43a047)";
+    const alertColour = fault || low ? "var(--error-color, #db4437)" : warn ? "var(--warning-color, #ffa600)" : null;
 
-    const bodyTop = 34, bodyHeight = 100;
-    const fillHeight = (bodyHeight * pct) / 100;
-    const status = level === null ? "No reading" : fault ? "Check sensor" : low ? "Low gas" : "";
+    let border = "";
+    if (c.alert_border && alertColour) {
+      border = `border: ${c.alert_border_width}px solid ${alertColour};`;
+    } else if (c.border_width > 0 || c.border_color) {
+      const width = c.border_width > 0 ? c.border_width : 1;
+      border = `border: ${width}px solid ${c.border_color || "var(--ha-card-border-color, var(--divider-color, #e0e0e0))"};`;
+    }
 
-    const details = c.show_details
-      ? `<div class="details">
-          ${kg !== null ? `<div><span class="v">${kg.toFixed(1)}</span> kg left</div>` : ""}
-          ${empty ? `<div>Empty ~ <span class="v">${empty}</span></div>` : ""}
-          ${battery !== null ? `<div class="muted">Sensor battery ${Math.round(battery)}%</div>` : ""}
-        </div>`
+    const top = 34, height = 100, left = 6.5, width = 57;
+    const fill = (height * pct) / 100;
+    const markY = (p) => top + height - (height * p) / 100;
+    const markers = c.show_markers
+      ? [[c.warning, "var(--warning-color, #ffa600)"], [c.critical, "var(--error-color, #db4437)"]]
+          .filter(([p]) => p > 0 && p < 100)
+          .map(([p, col]) => `<line x1="${left}" x2="${left + 9}" y1="${markY(p)}" y2="${markY(p)}" stroke="${col}" stroke-width="3"/>`)
+          .join("")
       : "";
 
+    const status = level === null ? "No reading" : fault ? "Check sensor" : low ? "Low gas" : "";
+    const lines = [
+      c.show_remaining && kg !== null ? `<div class="kg"><span class="v">${kg.toFixed(1)}</span> kg left</div>` : "",
+      c.show_empty && empty ? `<div class="empty">${empty}</div>` : "",
+      c.show_battery && battery !== null ? `<div class="battery">Sensor battery ${Math.round(battery)}%</div>` : "",
+    ].join("");
+
+    const tappable = c.tap_action !== "none";
     this.shadowRoot.innerHTML = `
       <style>
-        ha-card { padding: 16px; display: flex; gap: 16px; align-items: center; height: 100%; box-sizing: border-box; cursor: pointer; }
+        ha-card { padding: 16px; display: flex; gap: 16px; align-items: center; height: 100%; box-sizing: border-box; ${tappable ? "cursor: pointer;" : ""} ${border} }
         svg { flex: 0 0 auto; height: 112px; width: auto; }
         .info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-        .name { font-size: 1rem; font-weight: 500; color: var(--primary-text-color); }
-        .pct { font-size: 2.2rem; font-weight: 600; line-height: 1.1; color: var(--primary-text-color); }
-        .status { font-weight: 600; color: ${colour}; }
-        .details { font-size: 0.95rem; color: var(--primary-text-color); display: flex; flex-direction: column; gap: 2px; }
+        .name { font-size: ${c.name_font_size}px; font-weight: 500; color: var(--primary-text-color); }
+        .pct { font-size: ${c.level_font_size}px; font-weight: 600; line-height: 1.1; color: var(--primary-text-color); }
+        .status { font-size: ${c.status_font_size}px; font-weight: 600; color: ${alertColour || colour}; }
+        .kg, .empty { color: var(--primary-text-color); }
+        .kg { font-size: ${c.remaining_font_size}px; }
+        .empty { font-size: ${c.empty_font_size}px; }
+        .battery { font-size: ${c.battery_font_size}px; color: var(--secondary-text-color); }
         .v { font-weight: 600; }
-        .muted { color: var(--secondary-text-color); font-size: 0.85rem; }
       </style>
-      <ha-card role="button" tabindex="0" aria-label="${this._name()} ${level === null ? "no reading" : `${Math.round(pct)} percent`}">
-        <svg viewBox="0 0 64 146" aria-hidden="true">
-          <defs><clipPath id="body"><rect x="6" y="${bodyTop}" width="52" height="${bodyHeight}" rx="14"/></clipPath></defs>
-          <rect x="22" y="4" width="20" height="10" rx="3" fill="none" stroke="var(--secondary-text-color, #727272)" stroke-width="3"/>
-          <path d="M14 34 Q14 16 32 16 Q50 16 50 34" fill="none" stroke="var(--secondary-text-color, #727272)" stroke-width="3"/>
+      <ha-card ${tappable ? 'role="button" tabindex="0"' : ""} aria-label="${this._name()} ${level === null ? "no reading" : `${Math.round(pct)} percent`}">
+        <svg viewBox="0 0 70 146" aria-hidden="true">
+          <defs><clipPath id="body"><rect x="${left}" y="${top}" width="${width}" height="${height}" rx="15"/></clipPath></defs>
+          <rect x="25" y="4" width="20" height="10" rx="3" fill="none" stroke="var(--secondary-text-color, #727272)" stroke-width="3"/>
+          <path d="M15 34 Q15 16 35 16 Q55 16 55 34" fill="none" stroke="var(--secondary-text-color, #727272)" stroke-width="3"/>
           <g clip-path="url(#body)">
-            <rect x="6" y="${bodyTop + bodyHeight - fillHeight}" width="52" height="${fillHeight}" fill="${colour}"/>
+            <rect x="${left}" y="${top + height - fill}" width="${width}" height="${fill}" fill="${colour}"/>
+            ${markers}
           </g>
-          <rect x="6" y="${bodyTop}" width="52" height="${bodyHeight}" rx="14" fill="none" stroke="var(--primary-text-color, #212121)" stroke-width="3"/>
-          <rect x="12" y="136" width="40" height="6" rx="2" fill="var(--secondary-text-color, #727272)"/>
+          <rect x="${left}" y="${top}" width="${width}" height="${height}" rx="15" fill="none" stroke="var(--primary-text-color, #212121)" stroke-width="3"/>
+          <rect x="12.5" y="136" width="45" height="6" rx="2" fill="var(--secondary-text-color, #727272)"/>
         </svg>
         <div class="info">
           <div class="name">${this._name()}</div>
           <div class="pct">${level === null ? "–" : `${Math.round(pct)}%`}</div>
           ${status ? `<div class="status">${status}</div>` : ""}
-          ${details}
+          ${lines}
         </div>
       </ha-card>`;
 
+    if (!tappable) return;
     const card = this.shadowRoot.querySelector("ha-card");
     const open = () =>
-      this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: c.entity }, bubbles: true, composed: true }));
+      this.dispatchEvent(
+        new CustomEvent("hass-more-info", {
+          detail: { entityId: c.tap_entity || c.entity },
+          bubbles: true,
+          composed: true,
+        })
+      );
     card.addEventListener("click", open);
     card.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && open());
   }
