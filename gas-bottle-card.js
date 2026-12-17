@@ -1,4 +1,4 @@
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 
 const RELATED = {
   remaining: ["sensor", "_gas_remaining"],
@@ -28,6 +28,16 @@ const DEFAULTS = {
   alert_border_width: 3,
   tap_action: "more-info",
 };
+
+// The editor shows a toggle as off when the option is unset, so hand it the card's defaults.
+const withDefaults = (schema) =>
+  schema.map((item) =>
+    item.schema
+      ? { ...item, schema: withDefaults(item.schema) }
+      : item.name in DEFAULTS
+        ? { ...item, default: DEFAULTS[item.name] }
+        : item
+  );
 
 const px = (name) => ({
   name,
@@ -77,7 +87,7 @@ class GasBottleCard extends HTMLElement {
 
   static getConfigForm() {
     return {
-      schema: [
+      schema: withDefaults([
         { name: "entity", required: true, selector: { entity: { domain: "sensor" } } },
         { name: "name", selector: { text: {} } },
         {
@@ -190,7 +200,7 @@ class GasBottleCard extends HTMLElement {
             { name: "tap_entity", selector: { entity: {} } },
           ],
         },
-      ],
+      ]),
       computeLabel: (s) => LABELS[s.name],
     };
   }
