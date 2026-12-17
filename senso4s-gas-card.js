@@ -1,4 +1,4 @@
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 
 const RELATED = {
   remaining: ["sensor", "_gas_remaining"],
@@ -290,7 +290,7 @@ class Senso4sGasCard extends HTMLElement {
       border = `border: ${width}px solid ${c.border_color || "var(--ha-card-border-color, var(--divider-color, #e0e0e0))"};`;
     }
 
-    const top = 34, height = 100, left = 6.5, width = 57;
+    const top = 34, height = 100, left = 6.5, width = 63;
     const fill = (height * pct) / 100;
     const markY = (p) => top + height - (height * p) / 100;
     const markers = c.show_markers
@@ -323,16 +323,16 @@ class Senso4sGasCard extends HTMLElement {
         .v { font-weight: 600; }
       </style>
       <ha-card ${tappable ? 'role="button" tabindex="0"' : ""} aria-label="${this._name()} ${level === null ? "no reading" : `${Math.round(pct)} percent`}">
-        <svg viewBox="0 0 70 146" aria-hidden="true">
+        <svg viewBox="0 0 76 146" aria-hidden="true">
           <defs><clipPath id="body"><rect x="${left}" y="${top}" width="${width}" height="${height}" rx="15"/></clipPath></defs>
-          <rect x="25" y="4" width="20" height="10" rx="3" fill="none" stroke="var(--secondary-text-color, #727272)" stroke-width="3"/>
-          <path d="M15 34 Q15 16 35 16 Q55 16 55 34" fill="none" stroke="var(--secondary-text-color, #727272)" stroke-width="3"/>
+          <rect x="28" y="4" width="20" height="10" rx="3" fill="none" stroke="var(--secondary-text-color, #727272)" stroke-width="3"/>
+          <path d="M15 34 Q15 16 38 16 Q61 16 61 34" fill="none" stroke="var(--secondary-text-color, #727272)" stroke-width="3"/>
           <g clip-path="url(#body)">
             <rect x="${left}" y="${top + height - fill}" width="${width}" height="${fill}" fill="${colour}"/>
             ${markers}
           </g>
           <rect x="${left}" y="${top}" width="${width}" height="${height}" rx="15" fill="none" stroke="var(--primary-text-color, #212121)" stroke-width="3"/>
-          <rect x="12.5" y="136" width="45" height="6" rx="2" fill="var(--secondary-text-color, #727272)"/>
+          <rect x="12.5" y="136" width="51" height="6" rx="2" fill="var(--secondary-text-color, #727272)"/>
         </svg>
         <div class="info">
           <div class="name">${this._name()}</div>
