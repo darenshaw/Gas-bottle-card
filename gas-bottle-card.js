@@ -1,4 +1,4 @@
-const VERSION = "0.3.0";
+const VERSION = "1.0.0";
 
 const RELATED = {
   remaining: ["sensor", "_gas_remaining"],
@@ -37,16 +37,16 @@ const px = (name) => ({
 const entityField = (name, domain) => ({ name, selector: { entity: { domain } } });
 
 const LABELS = {
-  entity: "Gas level sensor",
+  entity: "Level sensor (%)",
   name: "Name (optional)",
   warning: "Amber below",
   critical: "Red below",
-  show_remaining: "Show kg left",
+  show_remaining: "Show amount left",
   show_empty: "Show estimated empty",
   show_battery: "Show sensor battery",
   show_markers: "Show amber/red marks on the bottle",
   empty_format: "Estimated empty as",
-  remaining_entity: "Kg left sensor",
+  remaining_entity: "Amount left sensor (kg, L…)",
   battery_entity: "Battery sensor",
   empty_entity: "Estimated empty sensor",
   low_entity: "Low gas sensor",
@@ -61,16 +61,17 @@ const LABELS = {
   name_font_size: "Name",
   level_font_size: "Percentage",
   status_font_size: "Alert text",
-  remaining_font_size: "Kg left",
+  remaining_font_size: "Amount left",
   empty_font_size: "Estimated empty",
   battery_font_size: "Sensor battery",
 };
 
-class Senso4sGasCard extends HTMLElement {
+class GasBottleCard extends HTMLElement {
   static getStubConfig(hass) {
-    const entity = Object.keys(hass.states).find(
-      (e) => e.startsWith("sensor.") && e.endsWith("_gas_level")
-    );
+    const ids = Object.keys(hass.states).filter((e) => e.startsWith("sensor."));
+    const entity =
+      ids.find((e) => e.endsWith("_gas_level")) ||
+      ids.find((e) => hass.states[e].attributes.unit_of_measurement === "%");
     return { entity: entity || "" };
   }
 
@@ -195,7 +196,7 @@ class Senso4sGasCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config.entity) throw new Error("Pick a gas level sensor");
+    if (!config.entity) throw new Error("Pick a level sensor");
     this._config = { ...DEFAULTS, ...config };
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this._last = undefined;
@@ -222,23 +223,24 @@ class Senso4sGasCard extends HTMLElement {
   _related(kind) {
     const override = this._config[`${kind}_entity`];
     if (override) return override;
+    if (!/^sensor\..+_gas_level$/.test(this._config.entity)) return null;
     const base = this._config.entity.replace(/^sensor\./, "").replace(/_gas_level$/, "");
     const [domain, suffix] = RELATED[kind];
     return `${domain}.${base}${suffix}`;
   }
 
   _watched() {
-    return [this._config.entity, ...Object.keys(RELATED).map((k) => this._related(k))];
+    return [this._config.entity, ...Object.keys(RELATED).map((k) => this._related(k)).filter(Boolean)];
   }
 
   _num(entityId) {
-    const s = this._hass.states[entityId];
+    const s = entityId && this._hass.states[entityId];
     const n = s ? parseFloat(s.state) : NaN;
     return Number.isFinite(n) ? n : null;
   }
 
   _on(entityId) {
-    return this._hass.states[entityId]?.state === "on";
+    return !!entityId && this._hass.states[entityId]?.state === "on";
   }
 
   _name() {
@@ -251,7 +253,8 @@ class Senso4sGasCard extends HTMLElement {
   }
 
   _emptyText() {
-    const s = this._hass.states[this._related("empty")];
+    const id = this._related("empty");
+    const s = id && this._hass.states[id];
     if (!s || ["unknown", "unavailable", ""].includes(s.state)) return null;
     const d = new Date(s.state);
     if (isNaN(d)) return null;
@@ -269,6 +272,7 @@ class Senso4sGasCard extends HTMLElement {
     const level = this._num(c.entity);
     const pct = level === null ? 0 : Math.max(0, Math.min(100, level));
     const kg = this._num(this._related("remaining"));
+    const unit = kg === null ? "" : this._hass.states[this._related("remaining")].attributes.unit_of_measurement || "";
     const battery = this._num(this._related("battery"));
     const empty = this._emptyText();
     const fault = this._on(this._related("error")) || this._on(this._related("calibration"));
@@ -303,7 +307,7 @@ class Senso4sGasCard extends HTMLElement {
 
     const status = level === null ? "No reading" : fault ? "Check sensor" : low ? "Low gas" : "";
     const lines = [
-      c.show_remaining && kg !== null ? `<div class="kg"><span class="v">${kg.toFixed(1)}</span> kg left</div>` : "",
+      c.show_remaining && kg !== null ? `<div class="kg"><span class="v">${kg.toFixed(1)}</span> ${unit} left</div>` : "",
       c.show_empty && empty ? `<div class="empty">${empty}</div>` : "",
       c.show_battery && battery !== null ? `<div class="battery">Sensor battery ${Math.round(battery)}%</div>` : "",
     ].join("");
@@ -367,12 +371,14 @@ class Senso4sGasCard extends HTMLElement {
   }
 }
 
-customElements.define("senso4s-gas-card", Senso4sGasCard);
+customElements.define("gas-bottle-card", GasBottleCard);
+// Old name kept so dashboards set up with it keep working.
+if (!customElements.get("senso4s-gas-card")) customElements.define("senso4s-gas-card", class extends GasBottleCard {});
 window.customCards = window.customCards || [];
 window.customCards.push({
-  type: "senso4s-gas-card",
-  name: "Senso4s Gas Bottle",
-  description: "A simple gas bottle card for Senso4s scales.",
+  type: "gas-bottle-card",
+  name: "Gas Bottle",
+  description: "A simple gas bottle card for any % level sensor. Senso4s extras are found automatically.",
   preview: true,
 });
-console.info(`%c SENSO4S-GAS-CARD %c ${VERSION} `, "background:#43a047;color:#fff", "");
+console.info(`%c GAS-BOTTLE-CARD %c ${VERSION} `, "background:#43a047;color:#fff", "");

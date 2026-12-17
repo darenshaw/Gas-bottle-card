@@ -1,30 +1,32 @@
-# Senso4s Gas Bottle Card
+# Gas Bottle Card
 
-A simple Home Assistant dashboard card for [Senso4s](https://github.com/ksanislo/senso4s_ble) gas bottle scales.
+A simple Home Assistant dashboard card that draws a gas bottle for any sensor that reports a level in %.
 
-It shows a gas bottle that fills and changes colour with the level, the percentage, kg left, the estimated empty date and the sensor battery. Tap it to open the level history.
+The bottle fills and changes colour with the level. It can also show the amount left (kg, litres or any unit), the estimated empty date and the sensor battery. Tap it to open the level history.
+
+With a [Senso4s](https://github.com/ksanislo/senso4s_ble) gas scale, the card finds those extra sensors by itself.
 
 ## Install
 
-**HACS:** add this repository as a custom repository (type *Dashboard*), install **Senso4s Gas Bottle Card**, then reload the browser.
+**HACS:** add this repository as a custom repository (type *Dashboard*), install **Gas Bottle Card**, then reload the browser.
 
-**Manual:** copy `senso4s-gas-card.js` to `/config/www/`, then add `/local/senso4s-gas-card.js` as a JavaScript module under Settings → Dashboards → Resources.
+**Manual:** copy `gas-bottle-card.js` to `/config/www/`, then add `/local/gas-bottle-card.js` as a JavaScript module under Settings → Dashboards → Resources.
 
 ## Use
 
-Add a card and search for **Senso4s Gas Bottle**, or in YAML:
+Add a card and search for **Gas Bottle**, or in YAML:
 
 ```yaml
-type: custom:senso4s-gas-card
+type: custom:gas-bottle-card
 entity: sensor.senso4s_gas_sensor_99b6_gas_level
 ```
 
 | Option | Default | What it does |
 |---|---|---|
-| `entity` | required | The Senso4s **Gas Level** sensor |
+| `entity` | required | Any level sensor in % (for Senso4s, the **Gas Level** sensor) |
 | `name` | device name | Text shown above the percentage |
 | `warning` / `critical` | `30` / `10` | Bottle turns amber / red below these % |
-| `show_remaining`, `show_empty`, `show_battery` | `true` | Show or hide each line |
+| `show_remaining`, `show_empty`, `show_battery` | `true` | Show or hide each line (a line only shows if its sensor exists) |
 | `show_markers` | `true` | Amber and red marks on the bottle at the warning and critical levels |
 | `empty_format` | `days` | `days` ("Empty in 12 days") or `date` ("Empty ~ 9 Jan") |
 | `name_font_size`, `level_font_size`, `status_font_size`, `remaining_font_size`, `empty_font_size`, `battery_font_size` | 16, 35, 15, 15, 15, 13 | Font size in px for each line |
@@ -35,6 +37,8 @@ entity: sensor.senso4s_gas_sensor_99b6_gas_level
 
 Everything can also be set in the visual card editor.
 
-The card finds the other Senso4s sensors (kg left, battery, estimated empty, low gas, error) from the gas level sensor's name. If you've renamed those entities, pick them in the editor or set `remaining_entity`, `battery_entity`, `empty_entity`, `low_entity`, `error_entity` or `calibration_entity` yourself.
+For a Senso4s gas level sensor, the card finds the other sensors (kg left, battery, estimated empty, low gas, error) from its name. For any other sensor, or if you've renamed them, pick them in the editor or set `remaining_entity`, `battery_entity`, `empty_entity`, `low_entity`, `error_entity` or `calibration_entity` yourself. The amount left uses that sensor's own unit.
+
+Cards set up as `custom:senso4s-gas-card` (the old name) still work.
 
 Colours come from your theme (`--success-color`, `--warning-color`, `--error-color`).
