@@ -1,4 +1,4 @@
-const VERSION = "1.0.2";
+const VERSION = "1.1.0b1";
 
 const RELATED = {
   remaining: ["sensor", "_gas_remaining"],
@@ -9,9 +9,14 @@ const RELATED = {
   calibration: ["binary_sensor", "_needs_calibration"],
 };
 
+// Depth sensors (such as a Mopeka) report one of these instead of a %.
+const DEPTH_UNITS = ["mm", "cm", "m", "in", "ft"];
+const WEIGHT_UNITS = ["kg", "g", "lb", "oz"];
+
 const DEFAULTS = {
   warning: 30,
   critical: 10,
+  empty_depth: 0,
   show_remaining: true,
   show_empty: true,
   show_battery: true,
@@ -46,8 +51,17 @@ const px = (name) => ({
 
 const entityField = (name, domain) => ({ name, selector: { entity: { domain } } });
 
+const HELP = {
+  full_depth: "Only for sensors that show a depth, such as a Mopeka. Read it with a full bottle, in the same unit as the sensor. No full bottle? Typical depths: 6 kg 336 mm, 11 kg 366 mm, 14 kg 467 mm.",
+  empty_depth: "Leave at 0, unless the bottle runs out while some depth still shows (often about 38 mm).",
+  gas_size: "Works out the amount left when no sensor gives it.",
+};
+
 const LABELS = {
-  entity: "Level sensor (%)",
+  entity: "Level sensor (% or depth)",
+  full_depth: "Depth when full",
+  empty_depth: "Depth when empty",
+  gas_size: "Gas in a full bottle",
   name: "Name (optional)",
   warning: "Amber below",
   critical: "Red below",
@@ -80,7 +94,7 @@ class GasBottleCard extends HTMLElement {
   static getStubConfig(hass) {
     const ids = Object.keys(hass.states).filter((e) => e.startsWith("sensor."));
     const entity =
-      ids.find((e) => e.endsWith("_gas_level")) ||
+      ids.find((e) => /_gas(_bottle)?_level$/.test(e)) ||
       ids.find((e) => hass.states[e].attributes.unit_of_measurement === "%");
     return { entity: entity || "" };
   }
@@ -96,6 +110,24 @@ class GasBottleCard extends HTMLElement {
           schema: [
             { name: "warning", selector: { number: { min: 0, max: 100, mode: "box", unit_of_measurement: "%" } } },
             { name: "critical", selector: { number: { min: 0, max: 100, mode: "box", unit_of_measurement: "%" } } },
+          ],
+        },
+        {
+          type: "expandable",
+          flatten: true,
+          name: "",
+          title: "Depth sensors and bottle size",
+          icon: "mdi:ruler",
+          schema: [
+            {
+              type: "grid",
+              name: "",
+              schema: [
+                { name: "full_depth", selector: { number: { min: 0, step: "any", mode: "box" } } },
+                { name: "empty_depth", selector: { number: { min: 0, step: "any", mode: "box" } } },
+              ],
+            },
+            { name: "gas_size", selector: { number: { min: 0, step: "any", mode: "box", unit_of_measurement: "kg" } } },
           ],
         },
         {
@@ -127,7 +159,7 @@ class GasBottleCard extends HTMLElement {
           type: "expandable",
           flatten: true,
           name: "",
-          title: "Entities (found automatically, change if needed)",
+          title: "Other sensors (gas left and battery fill in by themselves)",
           icon: "mdi:link-variant",
           schema: [
             entityField("remaining_entity", "sensor"),
@@ -202,6 +234,7 @@ class GasBottleCard extends HTMLElement {
         },
       ]),
       computeLabel: (s) => LABELS[s.name],
+      computeHelper: (s) => HELP[s.name],
     };
   }
 
@@ -210,13 +243,16 @@ class GasBottleCard extends HTMLElement {
     this._config = { ...DEFAULTS, ...config };
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this._last = undefined;
+    this._found = undefined;
     if (this._hass) this.hass = this._hass;
   }
 
   set hass(hass) {
     this._hass = hass;
     if (!this._config) return;
-    const key = this._watched().map((e) => hass.states[e]?.state).join("|");
+    const key = this._watched()
+      .map((e) => `${e}=${hass.states[e]?.state} ${hass.states[e]?.attributes.unit_of_measurement}`)
+      .join("|");
     if (key === this._last) return;
     this._last = key;
     this._render();
@@ -233,10 +269,52 @@ class GasBottleCard extends HTMLElement {
   _related(kind) {
     const override = this._config[`${kind}_entity`];
     if (override) return override;
-    if (!/^sensor\..+_gas_level$/.test(this._config.entity)) return null;
-    const base = this._config.entity.replace(/^sensor\./, "").replace(/_gas_level$/, "");
-    const [domain, suffix] = RELATED[kind];
-    return `${domain}.${base}${suffix}`;
+    if (/^sensor\..+_gas_level$/.test(this._config.entity)) {
+      const base = this._config.entity.replace(/^sensor\./, "").replace(/_gas_level$/, "");
+      const [domain, suffix] = RELATED[kind];
+      const id = `${domain}.${base}${suffix}`;
+      if (this._hass.states[id]) return id;
+    }
+    return this._sameDevice()[kind] || null;
+  }
+
+  // Gas left and battery, found by type among the level sensor's own device.
+  // Only filled in when there is exactly one match: a wrong guess is worse than a blank.
+  _sameDevice() {
+    const { entities, states } = this._hass;
+    if (!entities) return {};
+    if (this._found?.entities === entities && this._found.complete) return this._found;
+    const found = { entities, complete: true };
+    const device = entities[this._config.entity]?.device_id;
+    if (device) {
+      const ids = Object.keys(entities).filter(
+        (id) => id.startsWith("sensor.") && id !== this._config.entity && entities[id].device_id === device && !entities[id].hidden
+      );
+      found.complete = ids.every((id) => states[id]);
+      const only = (test) => {
+        const hits = ids.filter((id) => states[id] && test(states[id].attributes, entities[id]));
+        return hits.length === 1 ? hits[0] : null;
+      };
+      found.battery = only((a) => a.device_class === "battery" && a.unit_of_measurement === "%");
+      found.remaining = only((a, e) => WEIGHT_UNITS.includes(a.unit_of_measurement) && !e.entity_category);
+    }
+    this._found = found;
+    return found;
+  }
+
+  // The level as a %, or the reason there isn't one.
+  _level() {
+    const c = this._config;
+    const value = this._num(c.entity);
+    if (value === null) return { level: null, hint: "No reading" };
+    const unit = this._hass.states[c.entity].attributes.unit_of_measurement;
+    if (!unit || unit === "%") return { level: value };
+    if (!DEPTH_UNITS.includes(unit)) return { level: null, hint: "Pick a % or depth sensor" };
+    const full = Number(c.full_depth) || 0;
+    const empty = Number(c.empty_depth) || 0;
+    if (!full) return { level: null, hint: "Set the full depth" };
+    if (full <= empty) return { level: null, hint: "Check the full depth" };
+    return { level: Math.max(0, Math.min(100, ((value - empty) / (full - empty)) * 100)) };
   }
 
   _watched() {
@@ -279,10 +357,14 @@ class GasBottleCard extends HTMLElement {
 
   _render() {
     const c = this._config;
-    const level = this._num(c.entity);
+    const { level, hint } = this._level();
     const pct = level === null ? 0 : Math.max(0, Math.min(100, level));
-    const kg = this._num(this._related("remaining"));
-    const unit = kg === null ? "" : this._hass.states[this._related("remaining")].attributes.unit_of_measurement || "";
+    let kg = this._num(this._related("remaining"));
+    let unit = kg === null ? "" : this._hass.states[this._related("remaining")].attributes.unit_of_measurement || "";
+    if (kg === null && level !== null && Number(c.gas_size) > 0) {
+      kg = (Number(c.gas_size) * pct) / 100;
+      unit = "kg";
+    }
     const battery = this._num(this._related("battery"));
     const empty = this._emptyText();
     const fault = this._on(this._related("error")) || this._on(this._related("calibration"));
@@ -315,7 +397,7 @@ class GasBottleCard extends HTMLElement {
           .join("")
       : "";
 
-    const status = level === null ? "No reading" : fault ? "Check sensor" : low ? "Low gas" : "";
+    const status = level === null ? hint : fault ? "Check sensor" : low ? "Low gas" : "";
     const lines = [
       c.show_remaining && kg !== null ? `<div class="kg"><span class="v">${kg.toFixed(1)}</span> ${unit} left</div>` : "",
       c.show_empty && empty ? `<div class="empty">${empty}</div>` : "",
@@ -388,7 +470,7 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "gas-bottle-card",
   name: "Gas Bottle",
-  description: "A simple gas bottle card for any % level sensor. Senso4s extras are found automatically.",
+  description: "A simple gas bottle card for any % or depth sensor. Gas left and battery fill in by themselves.",
   preview: true,
 });
 console.info(`%c GAS-BOTTLE-CARD %c ${VERSION} `, "background:#43a047;color:#fff", "");
